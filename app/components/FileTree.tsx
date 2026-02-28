@@ -3,7 +3,7 @@ import {
   getFileIcon,
   buildFileTree,
   type FileTreeNode,
-} from "../utils/file.client";
+} from "../lib/file.client";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 

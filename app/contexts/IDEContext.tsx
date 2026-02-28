@@ -21,11 +21,11 @@ import {
   mkdir,
   isDirectory,
 } from "../lib/virtual-fs.client";
-import { getLanguage, basename, dirname } from "../utils/file.client";
+import { getLanguage, basename, dirname } from "../lib/file.client";
 import {
   installReactTypes,
   registerImportDefinitionProvider,
-} from "../utils/monaco.client";
+} from "../lib/monaco.client";
 import type { BeforeMount, OnMount } from "@monaco-editor/react";
 
 const DEBOUNCE_MS = 800;

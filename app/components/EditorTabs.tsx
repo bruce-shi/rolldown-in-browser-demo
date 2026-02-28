@@ -1,5 +1,5 @@
 import React from "react";
-import { getFileIcon, basename } from "../utils/file.client";
+import { getFileIcon, basename } from "../lib/file.client";
 
 interface EditorTabsProps {
   openTabs: string[];

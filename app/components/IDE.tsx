@@ -6,7 +6,7 @@ import { EditorTabs } from "./EditorTabs";
 import { PreviewPane } from "./PreviewPane";
 import { FileTree } from "./FileTree";
 import { useIDE } from "../contexts/IDEContext";
-import { getLanguage, basename } from "../utils/file.client";
+import { getLanguage, basename } from "../lib/file.client";
 import { readFile } from "../lib/virtual-fs.client";
 
 export function IDE() {

@@ -117,6 +117,7 @@ export async function bundle(): Promise<BundleResult> {
       resolve: {
         extensions: [".tsx", ".ts", ".jsx", ".js"],
       },
+
       plugins: [
         {
           name: "virtual-fs",

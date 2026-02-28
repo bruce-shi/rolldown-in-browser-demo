@@ -1,4 +1,4 @@
-import { getLanguage } from "../utils/file.client";
+import { getLanguage } from "../lib/file.client";
 
 interface StatusBarProps {
   activeFile: string;

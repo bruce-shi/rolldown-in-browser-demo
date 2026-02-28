@@ -1,5 +1,5 @@
 import type * as Monaco from "monaco-editor";
-import { exists, isDirectory } from "../lib/virtual-fs.client";
+import { exists, isDirectory } from "./virtual-fs.client";
 
 const REACT_TYPES_CACHE: Record<string, string> = {};
 
