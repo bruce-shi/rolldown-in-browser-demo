@@ -1,0 +1,43 @@
+/**
+ * For more details on how to configure Wrangler, refer to:
+ * https://developers.cloudflare.com/workers/wrangler/configuration/
+ */
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "rolldown-browser-dev",
+  "main": "./workers/app.ts",
+  "compatibility_date": "2025-10-08",
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
+  "observability": {
+    "enabled": true,
+  },
+  "upload_source_maps": true,
+  "placement": {
+    "mode": "smart",
+  },
+  "routes": [
+    {
+      "pattern": "build.cyberclone.me",
+      "custom_domain": true,
+    },
+  ],
+  "rules": [
+    {
+      "type": "Text",
+      "globs": [
+        "workers/**/*.sql"
+      ],
+      "fallthrough": true
+    }
+  ],
+  "env": {
+    "production": {
+      "name": "rolldown-browser",
+      "vars": {
+        "NODE_ENV": "production",
+      },
+    },
+  },
+}

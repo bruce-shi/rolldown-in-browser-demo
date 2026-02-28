@@ -1,13 +1,25 @@
-import type { Route } from "./+types/home";
-import { Welcome } from "../welcome/welcome";
+import { ClientOnly } from "remix-utils/client-only";
+import { IDE } from "../components/IDE";
+import { IDEProvider } from "../contexts/IDEContext";
 
-export function meta({}: Route.MetaArgs) {
+export function meta() {
   return [
-    { title: "New React Router App" },
-    { name: "description", content: "Welcome to React Router!" },
+    { title: "Rolldown Browser Playground" },
+    {
+      name: "description",
+      content: "In-browser React bundler powered by @rolldown/browser",
+    },
   ];
 }
 
-export default function Home() {
-  return <Welcome />;
+export default function HomeRoute() {
+  return (
+    <ClientOnly>
+      {() => (
+        <IDEProvider>
+          <IDE />
+        </IDEProvider>
+      )}
+    </ClientOnly>
+  );
 }
