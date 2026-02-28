@@ -5,58 +5,11 @@
  */
 
 import { Volume, createFsFromVolume } from "memfs";
+import { TEMPLATES, type TemplateId } from "./templates.client";
 
 // ─── Default file content ─────────────────────────────────────────────────────
 
-export const DEFAULT_FILES: Record<string, string> = {
-  "/App.tsx": `import React, { useState } from 'react';
-
-export default function App() {
-  const [count, setCount] = useState(0);
-  return (
-    <div style={{
-      fontFamily: 'system-ui, sans-serif',
-      display: 'flex',
-      flexDirection: 'column',
-      alignItems: 'center',
-      justifyContent: 'center',
-      minHeight: '100vh',
-      background: '#0f0f1a',
-      color: '#e2e8f0',
-    }}>
-      <h1 style={{ fontSize: '2rem', marginBottom: '1rem', color: '#818cf8' }}>
-        ⚡ Rolldown Browser POC
-      </h1>
-      <p style={{ color: '#94a3b8', marginBottom: '1.5rem' }}>
-        Edit the code in the editor on the left!
-      </p>
-      <button
-        onClick={() => setCount(c => c + 1)}
-        style={{
-          padding: '0.6rem 1.4rem',
-          fontSize: '1rem',
-          background: '#4f46e5',
-          color: '#fff',
-          border: 'none',
-          borderRadius: '8px',
-          cursor: 'pointer',
-          transition: 'transform 0.1s',
-        }}
-      >
-        Count: {count}
-      </button>
-    </div>
-  );
-}
-`,
-  "/index.tsx": `import React from 'react';
-import { createRoot } from 'react-dom/client';
-import App from './App';
-
-const root = createRoot(document.getElementById('root')!);
-root.render(<App />);
-`,
-};
+export const DEFAULT_FILES: Record<string, string> = TEMPLATES["react-tanstack"];
 
 // ─── Volume initialisation ────────────────────────────────────────────────────
 
@@ -237,6 +190,20 @@ export function listDir(path: string): Array<{ name: string; isDir: boolean }> {
   } catch {
     return [];
   }
+}
+
+/** Load a template into the virtual filesystem. Clears existing files. */
+export function loadTemplate(templateId: TemplateId): void {
+  const files = TEMPLATES[templateId];
+  if (!files) return;
+
+  // Clear existing
+  vol.reset();
+
+  // Load new
+  vol.fromJSON(files, "/");
+
+  emit();
 }
 
 // ─── Internal path utilities ──────────────────────────────────────────────────

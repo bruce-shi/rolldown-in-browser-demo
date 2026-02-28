@@ -23,9 +23,11 @@ import {
 } from "../lib/virtual-fs.client";
 import { getLanguage, basename, dirname } from "../lib/file.client";
 import {
-  installReactTypes,
+  installTypes,
   registerImportDefinitionProvider,
 } from "../lib/monaco.client";
+import { type TemplateId } from "../lib/templates.client";
+import { loadTemplate } from "../lib/virtual-fs.client";
 import type { BeforeMount, OnMount } from "@monaco-editor/react";
 
 const DEBOUNCE_MS = 800;
@@ -37,16 +39,17 @@ function useFilePaths() {
 export function useIDEState() {
   const filePaths = useFilePaths();
 
-  const [activeFile, setActiveFile] = useState("/App.tsx");
+  const [currentTemplate, setCurrentTemplate] =
+    useState<TemplateId>("react-tanstack");
+  const [activeFile, setActiveFile] = useState("/src/App.tsx");
   const [openTabs, setOpenTabs] = useState<string[]>([
-    "/App.tsx",
-    "/index.tsx",
+    "/src/App.tsx",
+    "/src/index.tsx",
   ]);
   const [previewHtml, setPreviewHtml] = useState("");
   const [isBuilding, setIsBuilding] = useState(false);
   const [buildError, setBuildError] = useState<string | null>(null);
   const [buildTime, setBuildTime] = useState<number | null>(null);
-  const [isReady, setIsReady] = useState(false);
   const [sidebarWidth, setSidebarWidth] = useState(220);
   const [isRenaming, setIsRenaming] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState("");
@@ -68,36 +71,43 @@ export function useIDEState() {
 
   const debounceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const monacoRef = useRef<typeof Monaco | null>(null);
+  const [mounted, setMounted] = useState(false);
   const editorRef = useRef<Monaco.editor.IStandaloneCodeEditor | null>(null);
   const sidebarDragRef = useRef<{ startX: number; startWidth: number } | null>(
     null,
   );
 
   const runBuild = useCallback(async () => {
-    setIsBuilding(true);
-    setBuildError(null);
-    const start = performance.now();
-    const result = await bundle();
-    const elapsed = Math.round(performance.now() - start);
-    setIsBuilding(false);
-    setBuildTime(elapsed);
-    if (result.error) setBuildError(result.error);
-    else setPreviewHtml(result.html);
+    try {
+      setIsBuilding(true);
+      setBuildError(null);
+      const start = performance.now();
+      const result = await bundle();
+      const elapsed = Math.round(performance.now() - start);
+      setIsBuilding(false);
+      setBuildTime(elapsed);
+      if (result.error) setBuildError(result.error);
+      else setPreviewHtml(result.html);
+    } catch (error) {
+      console.error("Build failed:", error);
+    }
   }, []);
 
   useEffect(() => {
-    setIsReady(true);
+    if (!mounted) return;
     runBuild();
-  }, [runBuild]);
+  }, [runBuild, mounted]);
 
   // Sync Monaco models from virtual-fs whenever file list changes
   useEffect(() => {
     if (!monacoRef.current) return;
+    if (!mounted) return;
     const monaco = monacoRef.current;
     const activeURIs = new Set<string>();
 
     // Only sync actual files (not directory-slash entries)
     for (const path of getOnlyFilePaths()) {
+      console.log("regist path", path);
       const uriStr = `file:///workspace${path}`;
       activeURIs.add(uriStr);
       const uri = monaco.Uri.parse(uriStr);
@@ -124,7 +134,7 @@ export function useIDEState() {
         }
       }
     });
-  }, [filePaths, activeFile]);
+  }, [filePaths, activeFile, mounted]);
 
   const handleEditorChange = useCallback(
     (value: string | undefined) => {
@@ -142,9 +152,8 @@ export function useIDEState() {
   }, []);
 
   const handleBeforeMount: BeforeMount = useCallback(
-    (monaco) => {
-      monacoRef.current = monaco;
-      installReactTypes(monaco).then(() => setTypesInstalled(true));
+    (monaco: typeof Monaco) => {
+      installTypes(monaco).then(() => setTypesInstalled(true));
       registerImportDefinitionProvider(monaco);
 
       monaco.editor.registerEditorOpener({
@@ -182,10 +191,12 @@ export function useIDEState() {
         },
       });
     },
-    [openFile],
+    [openFile, mounted],
   );
 
-  const handleMount: OnMount = useCallback((editor) => {
+  const handleMount: OnMount = useCallback((editor, monaco) => {
+    monacoRef.current = monaco;
+    setMounted(true);
     editorRef.current = editor;
     editor.focus();
 
@@ -211,6 +222,28 @@ export function useIDEState() {
       });
     },
     [activeFile],
+  );
+
+  const changeTemplate = useCallback(
+    (templateId: TemplateId) => {
+      setCurrentTemplate(templateId);
+      loadTemplate(templateId);
+
+      // reset open tabs and active file to some sensical default
+      if (templateId === "react-tanstack") {
+        setActiveFile("/src/App.tsx");
+        setOpenTabs(["/src/App.tsx", "/src/index.tsx"]);
+      }
+
+      // trigger type re-fetch
+      if (monacoRef.current) {
+        setTypesInstalled(false);
+        installTypes(monacoRef.current).then(() => setTypesInstalled(true));
+      }
+
+      runBuild();
+    },
+    [runBuild],
   );
 
   // ─── File/folder creation ─────────────────────────────────────────────────
@@ -391,8 +424,6 @@ export function useIDEState() {
     setBuildError,
     buildTime,
     setBuildTime,
-    isReady,
-    setIsReady,
     sidebarWidth,
     setSidebarWidth,
     isRenaming,
@@ -427,6 +458,8 @@ export function useIDEState() {
     editorFlex,
     setEditorFlex,
     startPaneDrag,
+    currentTemplate,
+    changeTemplate,
   };
 }
 

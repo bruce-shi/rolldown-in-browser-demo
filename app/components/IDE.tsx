@@ -21,7 +21,6 @@ export function IDE() {
     isBuilding,
     buildError,
     buildTime,
-    isReady,
     sidebarWidth,
     isRenaming,
     setIsRenaming,
@@ -167,7 +166,7 @@ export function IDE() {
               <div className="empty-editor">
                 <p>Open a file from the sidebar</p>
               </div>
-            ) : isReady ? (
+            ) : (
               <Editor
                 height="100%"
                 language={getLanguage(activeFile)}
@@ -208,7 +207,7 @@ export function IDE() {
                   scrollbar: { useShadows: false, verticalScrollbarSize: 8 },
                 }}
               />
-            ) : null}
+            )}
           </div>
 
           <div className="pane-divider" onMouseDown={startPaneDrag} />

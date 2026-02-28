@@ -1,19 +1,19 @@
 import type * as Monaco from "monaco-editor";
-import { exists, isDirectory } from "./virtual-fs.client";
+import { exists, isDirectory, readFile } from "./virtual-fs.client";
 
-const REACT_TYPES_CACHE: Record<string, string> = {};
+const TYPES_CACHE: Record<string, string> = {};
 
 async function fetchTypeDefinitions(
   pkg: string,
   file: string,
 ): Promise<string> {
   const key = `${pkg}/${file}`;
-  if (REACT_TYPES_CACHE[key]) return REACT_TYPES_CACHE[key];
+  if (TYPES_CACHE[key]) return TYPES_CACHE[key];
   try {
     const res = await fetch(`https://unpkg.com/${pkg}/${file}`);
     if (res.ok) {
       const text = await res.text();
-      REACT_TYPES_CACHE[key] = text;
+      TYPES_CACHE[key] = text;
       return text;
     }
   } catch {
@@ -22,7 +22,33 @@ async function fetchTypeDefinitions(
   return "";
 }
 
-export async function installReactTypes(monaco: typeof Monaco) {
+async function tryFetchPackageTypes(pkgName: string, version: string): Promise<string | null> {
+  // 1. Try @types/pkg directly
+  const isScoped = pkgName.startsWith("@");
+  const typesPkgName = isScoped
+    ? `@types/${pkgName.slice(1).replace("/", "__")}`
+    : `@types/${pkgName}`;
+
+  const typesRes = await fetchTypeDefinitions(`${typesPkgName}@${version}`, "index.d.ts");
+  if (typesRes) return typesRes;
+
+  // 2. Try the package itself (it might have types bundled)
+  try {
+    const pkgJsonStr = await fetchTypeDefinitions(`${pkgName}@${version}`, "package.json");
+    if (pkgJsonStr) {
+      const pkgJson = JSON.parse(pkgJsonStr);
+      const typesFile = pkgJson.types || pkgJson.typings || "index.d.ts";
+      const pkgTypesRes = await fetchTypeDefinitions(`${pkgName}@${version}`, typesFile);
+      if (pkgTypesRes) return pkgTypesRes;
+    }
+  } catch {
+    // ignore
+  }
+
+  return null;
+}
+
+export async function installTypes(monaco: typeof Monaco) {
   const ts = monaco.typescript;
 
   const compilerOptions = {
@@ -32,14 +58,24 @@ export async function installReactTypes(monaco: typeof Monaco) {
     allowSyntheticDefaultImports: true,
     esModuleInterop: true,
     target: ts.ScriptTarget.ESNext,
+    module: ts.ModuleKind.ESNext,
     downlevelIteration: true,
     allowNonTsExtensions: true,
+    allowImportingTsExtensions: true,
+    resolveJsonModule: true,
     strict: false,
     noEmit: true,
+    baseUrl: "file:///workspace",
+    paths: {
+      "*": ["*", "src/*"]
+    }
   };
 
   ts.typescriptDefaults.setCompilerOptions(compilerOptions);
   ts.javascriptDefaults.setCompilerOptions(compilerOptions);
+
+  ts.typescriptDefaults.setEagerModelSync(true);
+  ts.javascriptDefaults.setEagerModelSync(true);
 
   ts.typescriptDefaults.setDiagnosticsOptions({
     noSemanticValidation: false,
@@ -50,45 +86,47 @@ export async function installReactTypes(monaco: typeof Monaco) {
     noSyntaxValidation: false,
   });
 
-  // Fetch core React types
-  const [reactIndex, reactDom, reactDomClient, cssType, globalThis] =
-    await Promise.all([
-      fetchTypeDefinitions("@types/react@19", "index.d.ts"),
-      fetchTypeDefinitions("@types/react-dom@19", "index.d.ts"),
-      fetchTypeDefinitions("@types/react-dom@19", "client.d.ts"),
-      fetchTypeDefinitions("@types/react@19", "global.d.ts"),
-      fetchTypeDefinitions("@types/react@19", "jsx-runtime.d.ts"),
-    ]);
+  // Parse package.json to find dependencies
+  let deps: Record<string, string> = {};
+  try {
+    const pkgRaw = readFile("/package.json");
+    if (pkgRaw) {
+      deps = JSON.parse(pkgRaw).dependencies || {};
+    }
+  } catch {
+    // ignore
+  }
 
-  if (reactIndex) {
-    ts.typescriptDefaults.addExtraLib(
-      reactIndex,
-      `file:///node_modules/@types/react/index.d.ts`,
-    );
-  }
-  if (reactDom) {
-    ts.typescriptDefaults.addExtraLib(
-      reactDom,
-      `file:///node_modules/@types/react-dom/index.d.ts`,
-    );
-  }
-  if (reactDomClient) {
-    ts.typescriptDefaults.addExtraLib(
-      reactDomClient,
-      `file:///node_modules/@types/react-dom/client.d.ts`,
-    );
-  }
-  if (cssType) {
-    ts.typescriptDefaults.addExtraLib(
-      cssType,
-      `file:///node_modules/@types/react/global.d.ts`,
-    );
-  }
-  if (globalThis) {
-    ts.typescriptDefaults.addExtraLib(
-      globalThis,
-      `file:///node_modules/@types/react/jsx-runtime.d.ts`,
-    );
+  // Common core types that are often implicitly needed for React
+  const corePromises = [
+    fetchTypeDefinitions("@types/react", "index.d.ts").then(t => ({ content: t, path: `file:///node_modules/@types/react/index.d.ts` })),
+    fetchTypeDefinitions("@types/react-dom", "index.d.ts").then(t => ({ content: t, path: `file:///node_modules/@types/react-dom/index.d.ts` })),
+    fetchTypeDefinitions("@types/react-dom", "client.d.ts").then(t => ({ content: t, path: `file:///node_modules/@types/react-dom/client.d.ts` })),
+    fetchTypeDefinitions("@types/react", "global.d.ts").then(t => ({ content: t, path: `file:///node_modules/@types/react/global.d.ts` })),
+    fetchTypeDefinitions("@types/react", "jsx-runtime.d.ts").then(t => ({ content: t, path: `file:///node_modules/@types/react/jsx-runtime.d.ts` })),
+  ];
+
+  const typePromises = Object.entries(deps).map(async ([pkgName, version]) => {
+    // react/react-dom are handled by corePromises to ensure completeness of jsx types
+    if (pkgName === "react" || pkgName === "react-dom") return null;
+
+    const cleanVersion = version.replace(/^[^\d]/, ''); // remove ^ or ~
+    const typesContent = await tryFetchPackageTypes(pkgName, cleanVersion);
+    if (typesContent) {
+      return {
+        content: typesContent,
+        path: `file:///node_modules/${pkgName}/index.d.ts`
+      };
+    }
+    return null;
+  });
+
+  const allTypes = await Promise.all([...corePromises, ...typePromises]);
+
+  for (const typeDef of allTypes) {
+    if (typeDef && typeDef.content) {
+      ts.typescriptDefaults.addExtraLib(typeDef.content, typeDef.path);
+    }
   }
 }
 
@@ -147,24 +185,17 @@ function getImportSpecifierAtPosition(
   position: Monaco.Position,
 ): string | null {
   const line = model.getLineContent(position.lineNumber);
+  const col = position.column;
 
-  // Match static imports: import ... from '...' and re-exports
-  const importRe = /from\s+['"]([^'"]+)['"]/g;
+  // Find all string literals in the line
+  const stringRegex = /['"]([^'"]+)['"]/g;
   let m: RegExpExecArray | null;
-  while ((m = importRe.exec(line)) !== null) {
-    const start = m.index + m[0].indexOf(m[1]);
-    const end = start + m[1].length;
-    if (position.column >= start + 1 && position.column <= end + 1) {
-      return m[1];
-    }
-  }
-
-  // Also match dynamic import() and require()
-  const dynamicRe = /(?:import|require)\s*\(\s*['"]([^'"]+)['"]\s*\)/g;
-  while ((m = dynamicRe.exec(line)) !== null) {
-    const start = m.index + m[0].indexOf(m[1]);
-    const end = start + m[1].length;
-    if (position.column >= start + 1 && position.column <= end + 1) {
+  while ((m = stringRegex.exec(line)) !== null) {
+    const startObj = m.index;
+    const endObj = startObj + m[0].length;
+    // If the cursor is inside this string literal
+    if (col >= startObj + 1 && col <= endObj + 1) {
+      // Return the inner string
       return m[1];
     }
   }
