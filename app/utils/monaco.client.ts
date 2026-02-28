@@ -191,10 +191,15 @@ export function registerImportDefinitionProvider(monaco: typeof Monaco) {
 
       const fsPath = uriPath.replace("/workspace", ""); // e.g. /App.tsx
 
+
       const specifier = getImportSpecifierAtPosition(model, position);
+
+      console.log("specifier", specifier);
       if (!specifier) return null;
 
       const resolvedFsPath = resolveImportPath(fsPath, specifier);
+
+      console.log("resolvedFsPath", resolvedFsPath);
       if (!resolvedFsPath) return null;
 
       const targetUri = monaco.Uri.parse(

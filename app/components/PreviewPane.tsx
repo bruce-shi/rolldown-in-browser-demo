@@ -5,6 +5,7 @@ interface PreviewPaneProps {
   isBuilding: boolean;
   buildError: string | null;
   onRefresh: () => void;
+  style?: React.CSSProperties;
 }
 
 export function PreviewPane({
@@ -12,9 +13,10 @@ export function PreviewPane({
   isBuilding,
   buildError,
   onRefresh,
+  style,
 }: PreviewPaneProps) {
   return (
-    <div className="preview-pane">
+    <div className="preview-pane" style={style}>
       <div className="preview-header">
         <span className="preview-grain" />
         <span className="preview-label">PREVIEW</span>

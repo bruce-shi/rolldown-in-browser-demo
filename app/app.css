@@ -464,6 +464,10 @@ button { cursor: pointer; background: none; border: none; color: inherit; font: 
   background: #fff;
 }
 
+body.dragging-pane .preview-iframe {
+  pointer-events: none;
+}
+
 .preview-loading {
   position: absolute;
   inset: 0;

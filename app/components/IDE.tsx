@@ -17,36 +17,23 @@ export function IDE() {
     activeFile,
     setActiveFile,
     openTabs,
-    setOpenTabs,
     previewHtml,
-    setPreviewHtml,
     isBuilding,
-    setIsBuilding,
     buildError,
-    setBuildError,
     buildTime,
-    setBuildTime,
     isReady,
-    setIsReady,
     sidebarWidth,
-    setSidebarWidth,
     isRenaming,
     setIsRenaming,
     renameValue,
     setRenameValue,
     typesInstalled,
-    setTypesInstalled,
     creatingIn,
     setCreatingIn,
     creatingType,
-    setCreatingType,
     newName,
     setNewName,
     newNameInputRef,
-    debounceTimer,
-    monacoRef,
-    editorRef,
-    sidebarDragRef,
     runBuild,
     handleEditorChange,
     handleBeforeMount,
@@ -59,6 +46,8 @@ export function IDE() {
     startRename,
     commitRename,
     startSidebarDrag,
+    editorFlex,
+    startPaneDrag,
   } = ide;
 
   useEffect(() => {
@@ -68,8 +57,6 @@ export function IDE() {
 
   return (
     <div className="vsc-root" onClick={() => setCreatingIn(null)}>
-      <ActivityBar />
-
       <div className="vsc-sidebar" style={{ width: sidebarWidth }}>
         <div className="sidebar-section-header">
           <span className="sidebar-section-title">EXPLORER</span>
@@ -175,7 +162,7 @@ export function IDE() {
         />
 
         <div className="editor-preview-split">
-          <div className="editor-pane">
+          <div className="editor-pane" style={{ flex: `${editorFlex} 1 0%` }}>
             {openTabs.length === 0 ? (
               <div className="empty-editor">
                 <p>Open a file from the sidebar</p>
@@ -224,13 +211,14 @@ export function IDE() {
             ) : null}
           </div>
 
-          <div className="pane-divider" />
+          <div className="pane-divider" onMouseDown={startPaneDrag} />
 
           <PreviewPane
             previewHtml={previewHtml}
             isBuilding={isBuilding}
             buildError={buildError}
             onRefresh={runBuild}
+            style={{ flex: `${100 - editorFlex} 1 0%` }}
           />
         </div>
 

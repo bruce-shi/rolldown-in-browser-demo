@@ -58,6 +58,14 @@ export function useIDEState() {
   const [newName, setNewName] = useState("");
   const newNameInputRef = useRef<HTMLInputElement>(null);
 
+  // Pane divider state
+  const [editorFlex, setEditorFlex] = useState(55);
+  const paneDragRef = useRef<{
+    startX: number;
+    startFlex: number;
+    containerWidth: number;
+  } | null>(null);
+
   const debounceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const monacoRef = useRef<typeof Monaco | null>(null);
   const editorRef = useRef<Monaco.editor.IStandaloneCodeEditor | null>(null);
@@ -128,11 +136,54 @@ export function useIDEState() {
     [activeFile, runBuild],
   );
 
-  const handleBeforeMount: BeforeMount = useCallback((monaco) => {
-    monacoRef.current = monaco;
-    installReactTypes(monaco).then(() => setTypesInstalled(true));
-    registerImportDefinitionProvider(monaco);
+  const openFile = useCallback((path: string) => {
+    setActiveFile(path);
+    setOpenTabs((prev) => (prev.includes(path) ? prev : [...prev, path]));
   }, []);
+
+  const handleBeforeMount: BeforeMount = useCallback(
+    (monaco) => {
+      monacoRef.current = monaco;
+      installReactTypes(monaco).then(() => setTypesInstalled(true));
+      registerImportDefinitionProvider(monaco);
+
+      monaco.editor.registerEditorOpener({
+        openCodeEditor(
+          source: Monaco.editor.ICodeEditor,
+          resource: Monaco.Uri,
+          selectionOrPosition?: Monaco.IRange | Monaco.IPosition,
+        ) {
+          if (
+            resource.scheme === "file" &&
+            resource.path.startsWith("/workspace/")
+          ) {
+            const path = resource.path.replace("/workspace", "");
+            openFile(path);
+
+            if (selectionOrPosition) {
+              setTimeout(() => {
+                if (editorRef.current) {
+                  if ("startLineNumber" in selectionOrPosition) {
+                    editorRef.current.setSelection(selectionOrPosition);
+                    editorRef.current.revealRangeInCenter(selectionOrPosition);
+                  } else {
+                    editorRef.current.setPosition(selectionOrPosition);
+                    editorRef.current.revealPositionInCenter(
+                      selectionOrPosition,
+                    );
+                  }
+                  editorRef.current.focus();
+                }
+              }, 50);
+            }
+            return true;
+          }
+          return false;
+        },
+      });
+    },
+    [openFile],
+  );
 
   const handleMount: OnMount = useCallback((editor) => {
     editorRef.current = editor;
@@ -146,11 +197,6 @@ export function useIDEState() {
         setOpenTabs((prev) => (prev.includes(path) ? prev : [...prev, path]));
       }
     });
-  }, []);
-
-  const openFile = useCallback((path: string) => {
-    setActiveFile(path);
-    setOpenTabs((prev) => (prev.includes(path) ? prev : [...prev, path]));
   }, []);
 
   const closeTab = useCallback(
@@ -296,6 +342,41 @@ export function useIDEState() {
     [sidebarWidth],
   );
 
+  const startPaneDrag = useCallback(
+    (e: React.MouseEvent) => {
+      e.preventDefault();
+      const container = (e.currentTarget as HTMLElement).parentElement;
+      if (!container) return;
+      const containerWidth = container.clientWidth;
+      paneDragRef.current = {
+        startX: e.clientX,
+        startFlex: editorFlex,
+        containerWidth,
+      };
+
+      document.body.classList.add("dragging-pane");
+
+      const onMove = (ev: MouseEvent) => {
+        if (!paneDragRef.current) return;
+        const { startX, startFlex, containerWidth } = paneDragRef.current;
+        const delta = ev.clientX - startX;
+        const deltaFlex = (delta / containerWidth) * 100;
+        setEditorFlex(Math.max(10, Math.min(90, startFlex + deltaFlex)));
+      };
+
+      const onUp = () => {
+        paneDragRef.current = null;
+        document.body.classList.remove("dragging-pane");
+        window.removeEventListener("mousemove", onMove);
+        window.removeEventListener("mouseup", onUp);
+      };
+
+      window.addEventListener("mousemove", onMove);
+      window.addEventListener("mouseup", onUp);
+    },
+    [editorFlex],
+  );
+
   return {
     filePaths,
     activeFile,
@@ -343,6 +424,9 @@ export function useIDEState() {
     startRename,
     commitRename,
     startSidebarDrag,
+    editorFlex,
+    setEditorFlex,
+    startPaneDrag,
   };
 }
 
