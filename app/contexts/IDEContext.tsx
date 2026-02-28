@@ -455,6 +455,7 @@ export function useIDEState() {
     startRename,
     commitRename,
     startSidebarDrag,
+    mounted,
     editorFlex,
     setEditorFlex,
     startPaneDrag,

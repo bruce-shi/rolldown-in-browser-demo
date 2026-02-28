@@ -4,7 +4,7 @@
  */
 {
   "$schema": "../../node_modules/wrangler/config-schema.json",
-  "name": "rolldown-browser-dev",
+  "name": "rolldown-browser",
   "main": "./workers/app.ts",
   "compatibility_date": "2025-10-08",
   "compatibility_flags": [
@@ -19,7 +19,7 @@
   },
   "routes": [
     {
-      "pattern": "build.cyberclone.me",
+      "pattern": "rolldown.cyberclone.me",
       "custom_domain": true,
     },
   ],
@@ -31,13 +31,5 @@
       ],
       "fallthrough": true
     }
-  ],
-  "env": {
-    "production": {
-      "name": "rolldown-browser",
-      "vars": {
-        "NODE_ENV": "production",
-      },
-    },
-  },
+  ]
 }

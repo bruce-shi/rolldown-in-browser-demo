@@ -14,7 +14,7 @@ export function StatusBar({ activeFile, typesInstalled }: StatusBarProps) {
     <div className="status-bar">
       <span className="status-item">⚡ Rolldown Browser</span>
       <span className="status-sep">·</span>
-      <select
+      {/* <select
         value={currentTemplate}
         onChange={(e) => changeTemplate(e.target.value as TemplateId)}
         className="bg-transparent border border-gray-600 rounded px-1 min-w-[120px] outline-none hover:border-gray-400 focus:border-blue-400 text-sm"
@@ -23,7 +23,7 @@ export function StatusBar({ activeFile, typesInstalled }: StatusBarProps) {
         <option value="react-tanstack" className="bg-gray-800 text-gray-200">
           React + Tanstack
         </option>
-      </select>
+      </select> */}
       <span className="status-sep">·</span>
       <span className="status-item">{activeFile}</span>
       <span className="status-sep">·</span>
